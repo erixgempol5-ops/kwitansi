@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KwitansiKita - Pembuat Kwitansi Klasik Indonesia</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Merriweather', 'serif'],
+                        hand: ['Kalam', 'cursive']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        /* Tema Warna Kertas Klasik */
+        .theme-krem {
+            --paper-bg: #fbf6e3;
+            --paper-border: #8b7346;
+            --paper-accent: #c5ad7b;
+            --paper-text: #3a3220;
+            --paper-hatch: rgba(139, 115, 70, 0.25);
+            --watermark: #a38b5d;
+        }
+        .theme-putih {
+            --paper-bg: #ffffff;
+            --paper-border: #334155;
+            --paper-accent: #94a3b8;
+            --paper-text: #0f172a;
+            --paper-hatch: rgba(51, 65, 85, 0.16);
+            --watermark: #64748b;
+        }
+        .theme-hijau {
+            --paper-bg: #eaf5eb;
+            --paper-border: #3d6b47;
+            --paper-accent: #7da886;
+            --paper-text: #1f3b25;
+            --paper-hatch: rgba(61, 107, 71, 0.22);
+            --watermark: #4f855b;
+        }
+        .theme-biru {
+            --paper-bg: #eaf2fa;
+            --paper-border: #325a82;
+            --paper-accent: #739cc4;
+            --paper-text: #1b324a;
+            --paper-hatch: rgba(50, 90, 130, 0.22);
+            --watermark: #4674a3;
+        }
+        .theme-kuning {
+            --paper-bg: #fef9d7;
+            --paper-border: #8f7a24;
+            --paper-accent: #cbb75c;
+            --paper-text: #3f3611;
+            --paper-hatch: rgba(143, 122, 36, 0.24);
+            --watermark: #9e872b;
+        }
+
+        /* Lembar Kwitansi Landscape */
+        .kwitansi-sheet {
+            background-color: var(--paper-bg);
+            color: var(--paper-text);
+            position: relative;
+            width: 100%;
+            max-width: 794px;
+            min-height: 365px;
+            box-sizing: border-box;
+            overflow: hidden;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        /* Bingkai Ornamen Tipis */
+        .kwitansi-frame {
+            border: 3px double var(--paper-border);
+            outline: 1px solid var(--paper-accent);
+            outline-offset: -7px;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Arsir Garis Horizontal */
+        .hatch-bg {
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent,
+                transparent 4px,
+                var(--paper-hatch) 4px,
+                var(--paper-hatch) 5.5px
+            );
+        }
+
+        /* Kotak Jajar Genjang Miring Khas Kwitansi */
+        .parallelogram-box {
+            transform: skewX(-16deg);
+            border-top: 1.5px solid var(--paper-border);
+            border-bottom: 1.5px solid var(--paper-border);
+        }
+        .parallelogram-inner {
+            transform: skewX(16deg);
+        }
+
+        /* Mode Cetak Blangko Fisik */
+        .blanko-mode {
+            background-color: #ffffff !important;
+        }
+        .blanko-mode .tpl-el {
+            visibility: hidden !important;
+        }
+        .blanko-mode .kwitansi-frame {
+            border-color: transparent !important;
+            outline-color: transparent !important;
+        }
+        .blanko-mode .hatch-bg {
+            background-image: none !important;
+        }
+        .blanko-mode .parallelogram-box {
+            border-color: transparent !important;
+        }
+        .blanko-mode .fill-line {
+            border-color: transparent !important;
+        }
+
+        /* Gaya Teks Isian */
+        .ink-hand {
+            font-family: 'Kalam', cursive;
+            color: #1e293b;
+            font-size: 1.15rem;
+            line-height: 1.3;
+        }
+        .ink-formal {
+            font-family: 'Merriweather', serif;
+            color: #0f172a;
+            font-size: 0.92rem;
+            font-weight: 700;
+            line-height: 1.35;
+        }
+
+        /* Canvas TTD */
+        #sigCanvas {
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            cursor: crosshair;
+        }
+
+        /* Optimasi Mobile / Android */
+        body {
+            overflow-x: hidden;
+        }
+        @media (max-width: 1023px) {
+            input[type="text"],
+            textarea {
+                font-size: 16px !important;
+                min-height: 44px;
+            }
+            .mobile-touch-btn {
+                min-height: 44px;
+            }
+            .mobile-tab-bar {
+                padding-bottom: env(safe-area-inset-bottom);
+            }
+        }
+
+        /* Cetak / Print PDF Landscape */
+        @media print {
+            @page {
+                size: 210mm 98mm;
+                margin: 0;
+            }
+            html, body {
+                width: 210mm !important;
+                height: 98mm !important;
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: hidden !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print,
+            header,
+            nav,
+            footer,
+            #panelForm,
+            #toastBox,
+            #historyModal,
+            #confirmModal,
+            #imagePreviewModal {
+                display: none !important;
+            }
+            main {
+                max-width: none !important;
+                width: 210mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #panelPreview {
+                display: block !important;
+                position: static !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .print-area {
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+            }
+            .kwitansi-sheet {
+                width: 210mm !important;
+                max-width: 210mm !important;
+                min-width: 210mm !important;
+                height: 98mm !important;
+                min-height: 98mm !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                margin: 0 !important;
+                padding: 5mm !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .kwitansi-frame {
+                min-height: 88mm !important;
+                padding: 6mm 7mm !important;
+            }
+            #previewSigImg {
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                position: relative !important;
+                z-index: 20 !important;
+                max-height: 68px !important;
+                max-width: 190px !important;
+                object-fit: contain !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm no-print">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow">
+                    <i class="fa-solid fa-file-signature"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-slate-900 leading-tight">KwitansiKita</h1>
+                    <p class="text-[11px] text-slate-500 hidden sm:block">Pembuat Kwitansi Klasik Indonesia</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="btnOpenHistory" class="mobile-touch-btn px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span class="hidden sm:inline">Riwayat</span>
+                    <span id="historyCount" class="bg-amber-600 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+                </button>
+                <button type="button" id="btnSaveTop" class="mobile-touch-btn px-3 py-2 text-xs font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    <span class="hidden sm:inline">Simpan</span>
+                </button>
+                <button type="button" id="btnPrintTop" class="mobile-touch-btn px-3.5 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg shadow-sm transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-print"></i>
+                    <span>Cetak / PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-6 pb-24 lg:pb-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Panel Kiri: Form Input -->
+            <div id="panelForm" class="lg:col-span-5 space-y-4 no-print">
+
+                <!-- Data Utama -->
+                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                        <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-pen-to-square text-amber-600"></i>
+                            Data Kwitansi
+                        </h2>
+                        <button type="button" id="btnReset" class="text-xs text-slate-500 hover:text-red-600 transition">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Kosongkan
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="inputNo" class="block text-xs font-medium text-slate-600 mb-1">No. Kwitansi</label>
+                            <input type="text" id="inputNo" placeholder="Contoh: 001/XII/2026"
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="inputNominal" class="block text-xs font-medium text-slate-600 mb-1">Nominal (Rp)</label>
+                            <input type="text" id="inputNominal" placeholder="1.601.500"
+                                class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="inputFrom" class="block text-xs font-medium text-slate-600 mb-1">Telah terima dari</label>
+                        <input type="text" id="inputFrom" placeholder="Bendahara"
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label for="inputTerbilang" class="block text-xs font-medium text-slate-600 mb-1">Uang sejumlah (Terbilang Manual)</label>
+                        <textarea id="inputTerbilang" rows="2" placeholder="Ketik terbilang sendiri, contoh: Satu Juta Enam Ratus Seribu Lima Ratus"
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none resize-y"></textarea>
+                    </div>
+
+                    <div>
+                        <label for="inputPurpose" class="block text-xs font-medium text-slate-600 mb-1">Untuk pembayaran</label>
+                        <textarea id="inputPurpose" rows="2" placeholder="Dana Pembenahan Listrik Balai Dusun&#10;RAB NO RAB/DSN-SJ/2026/003"
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none resize-y"></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="inputPlaceDate" class="block text-xs font-medium text-slate-600 mb-1">Tempat &amp; Tanggal</label>
+                            <input type="text" id="inputPlaceDate" placeholder="Sejo, 29-12-2026"
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="inputReceiver" class="block text-xs font-medium text-slate-600 mb-1">Nama Penerima</label>
+                            <input type="text" id="inputReceiver" placeholder="Agus Purwanto"
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Tanda Tangan -->
+                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                    <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-signature text-amber-600"></i>
+                        Tanda Tangan Penerima
+                    </h2>
+                    <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-medium">
+                        <button type="button" data-sigmode="none" class="sig-tab py-1.5 rounded-lg bg-white text-slate-900 shadow-sm">Kosong</button>
+                        <button type="button" data-sigmode="draw" class="sig-tab py-1.5 rounded-lg text-slate-600">Gambar TTD</button>
+                        <button type="button" data-sigmode="upload" class="sig-tab py-1.5 rounded-lg text-slate-600">Upload TTD</button>
+                    </div>
+
+                    <div id="sigDrawBox" class="hidden space-y-2">
+                        <div class="border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 overflow-hidden">
+                            <canvas id="sigCanvas" width="420" height="130" class="w-full h-32 block"></canvas>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] text-slate-500">Goreskan jari atau mouse di kotak.</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="btnUseSig" class="text-xs px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-md font-medium">
+                                    <i class="fa-solid fa-check mr-1"></i>Pakai Tanda Tangan
+                                </button>
+                                <button type="button" id="btnClearSig" class="text-xs px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded-md font-medium">
+                                    <i class="fa-solid fa-eraser mr-1"></i>Hapus TTD
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sigUploadBox" class="hidden space-y-2">
+                        <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-xl p-4 bg-slate-50 cursor-pointer transition">
+                            <i class="fa-solid fa-cloud-arrow-up text-xl text-slate-400 mb-1"></i>
+                            <span class="text-xs font-medium text-slate-600">Pilih gambar PNG/JPG/WebP tanda tangan</span>
+                            <input type="file" id="sigFileInput" accept="image/png,image/jpeg,image/webp,image/*" class="hidden">
+                        </label>
+                        <button type="button" id="btnRemoveUploadSig" class="hidden text-xs text-red-600 hover:underline">
+                            <i class="fa-solid fa-trash mr-1"></i>Hapus TTD
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Tema & Mode Cetak -->
+                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
+                    <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-palette text-amber-600"></i>
+                        Warna Kertas &amp; Mode Cetak
+                    </h2>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button type="button" data-theme="krem" class="theme-btn py-2 rounded-xl border-2 border-amber-500 bg-[#fbf6e3] text-[10px] font-semibold text-amber-900">Krem</button>
+                        <button type="button" data-theme="putih" class="theme-btn py-2 rounded-xl border-2 border-slate-200 bg-white text-[10px] font-semibold text-slate-800">Putih</button>
+                        <button type="button" data-theme="hijau" class="theme-btn py-2 rounded-xl border-2 border-transparent bg-[#eaf5eb] text-[10px] font-semibold text-emerald-900">Hijau</button>
+                        <button type="button" data-theme="kuning" class="theme-btn py-2 rounded-xl border-2 border-transparent bg-[#fef9d7] text-[10px] font-semibold text-yellow-900">Kuning</button>
+                        <button type="button" data-theme="biru" class="theme-btn py-2 rounded-xl border-2 border-transparent bg-[#eaf2fa] text-[10px] font-semibold text-blue-900">Biru</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-ink="hand" class="ink-btn py-2 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-900 font-hand text-base leading-none">Tulisan Tangan</button>
+                        <button type="button" data-ink="formal" class="ink-btn py-2 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-serif text-xs font-bold">Ketikan Formal</button>
+                    </div>
+
+                    <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800">Mode Cetak Blangko Fisik</div>
+                            <div class="text-[11px] text-slate-500">Sembunyikan bingkai &amp; label, cetak teks saja.</div>
+                        </div>
+                        <input type="checkbox" id="toggleBlanko" class="w-4 h-4 accent-amber-600 rounded">
+                    </label>
+                </section>
+            </div>
+
+            <!-- Panel Kanan: Live Preview Kwitansi -->
+            <div id="panelPreview" class="hidden lg:block lg:col-span-7 lg:sticky lg:top-24 space-y-3">
+                <div class="flex items-center justify-between no-print">
+                    <span class="text-xs font-semibold text-slate-600">
+                        <i class="fa-solid fa-eye text-amber-600 mr-1"></i>
+                        Pratinjau Kwitansi (Landscape)
+                    </span>
+                    <span class="text-[11px] text-slate-500">Geser ke samping di layar HP</span>
+                </div>
+
+                <div class="overflow-x-auto pb-2 -mx-1 px-1 print-area" style="-webkit-overflow-scrolling: touch;">
+                    <div id="kwitansiSheet" class="kwitansi-sheet theme-krem shadow-xl rounded-sm mx-auto p-3.5 sm:p-4 min-w-[680px]">
+
+                        <!-- Watermark Guilloche Halus -->
+                        <svg class="tpl-el pointer-events-none absolute inset-0 w-full h-full opacity-[0.11] z-0" viewBox="0 0 800 370" preserveAspectRatio="xMidYMid slice">
+                            <defs>
+                                <pattern id="gridPat" width="16" height="16" patternUnits="userSpaceOnUse">
+                                    <path d="M 16 0 L 0 0 0 16" fill="none" stroke="var(--watermark)" stroke-width="0.4" />
+                                </pattern>
+                            </defs>
+                            <rect width="800" height="370" fill="url(#gridPat)" />
+                            <g transform="translate(400, 185)" fill="none" stroke="var(--watermark)" stroke-width="1.15">
+                                <ellipse rx="235" ry="120" />
+                                <ellipse rx="215" ry="108" />
+                                <ellipse rx="185" ry="92" transform="rotate(15)" />
+                                <ellipse rx="185" ry="92" transform="rotate(-15)" />
+                                <ellipse rx="150" ry="74" transform="rotate(30)" />
+                                <ellipse rx="150" ry="74" transform="rotate(-30)" />
+                                <ellipse rx="110" ry="54" transform="rotate(45)" />
+                                <ellipse rx="110" ry="54" transform="rotate(-45)" />
+                                <circle r="66" stroke-dasharray="4 4" />
+                                <circle r="44" />
+                                <circle r="24" stroke-dasharray="2 3" />
+                            </g>
+                        </svg>
+
+                        <!-- Bingkai Dalam -->
+                        <div class="kwitansi-frame p-5 sm:p-6 min-h-[330px] flex flex-col justify-between">
+                            <div class="space-y-3">
+                                <!-- No. -->
+                                <div class="flex items-end gap-3">
+                                    <div class="tpl-el w-[150px] sm:w-[170px] shrink-0 text-[15px] font-serif italic">No.</div>
+                                    <div class="fill-line w-60 border-b border-[var(--paper-border)] min-h-[26px] px-2 flex items-end">
+                                        <span id="pvNo" class="ink-hand"></span>
+                                    </div>
+                                </div>
+
+                                <!-- Telah terima dari -->
+                                <div class="flex items-end gap-3">
+                                    <div class="tpl-el w-[150px] sm:w-[170px] shrink-0 text-[15px] font-serif italic">Telah terima dari</div>
+                                    <div class="fill-line flex-1 border-b border-[var(--paper-border)] min-h-[28px] px-2 flex items-end">
+                                        <span id="pvFrom" class="ink-hand"></span>
+                                    </div>
+                                </div>
+
+                                <!-- Uang sejumlah -->
+                                <div class="flex items-center gap-3 pt-1">
+                                    <div class="tpl-el w-[150px] sm:w-[170px] shrink-0 text-[15px] font-serif italic">Uang sejumlah</div>
+                                    <div class="flex-1 px-2">
+                                        <div class="parallelogram-box hatch-bg px-4 py-1.5 min-h-[40px] flex items-center">
+                                            <div class="parallelogram-inner w-full">
+                                                <span id="pvTerbilang" class="ink-hand block leading-snug"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Untuk pembayaran -->
+                                <div class="flex items-start gap-3 pt-1">
+                                    <div class="tpl-el w-[150px] sm:w-[170px] shrink-0 text-[15px] font-serif italic pt-1">Untuk pembayaran</div>
+                                    <div class="flex-1 space-y-2">
+                                        <div class="fill-line border-b border-[var(--paper-border)] min-h-[28px] px-2 flex items-end">
+                                            <span id="pvPurpose1" class="ink-hand"></span>
+                                        </div>
+                                        <div class="fill-line border-b border-[var(--paper-border)] min-h-[28px] px-2 flex items-end">
+                                            <span id="pvPurpose2" class="ink-hand"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Bagian Bawah -->
+                            <div class="flex flex-col sm:flex-row items-end justify-between gap-6 pt-5 mt-2">
+                                <!-- Nominal Rp -->
+                                <div class="w-full sm:w-auto flex items-center">
+                                    <span class="tpl-el text-lg font-serif font-bold italic mr-2">Rp.</span>
+                                    <div class="parallelogram-box hatch-bg min-w-[220px] sm:min-w-[260px] px-5 py-1.5 flex items-center">
+                                        <div class="parallelogram-inner w-full">
+                                            <span id="pvNominal" class="ink-hand text-xl sm:text-2xl font-bold tracking-wide"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Tempat, Tanggal & TTD -->
+                                <div class="w-56 text-center flex flex-col items-center shrink-0">
+                                    <div class="fill-line w-full border-b border-[var(--paper-border)] pb-0.5 mb-1 min-h-[24px]">
+                                        <span id="pvPlaceDate" class="ink-hand text-[1.05rem]"></span>
+                                    </div>
+                                    <div class="h-[72px] w-full flex items-center justify-center my-0.5 relative z-20">
+                                        <img id="previewSigImg" src="" alt="Tanda Tangan" style="display:none; max-height:68px; max-width:190px; object-fit:contain; position:relative; z-index:20;">
+                                    </div>
+                                    <div class="fill-line w-full border-b border-[var(--paper-border)] pt-0.5 min-h-[24px]">
+                                        <span id="pvReceiver" class="ink-hand font-semibold"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Cepat -->
+                <div class="no-print grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:justify-end">
+                    <button type="button" id="btnDownloadPng" class="mobile-touch-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition flex items-center justify-center">
+                        <i class="fa-solid fa-image mr-1.5"></i>Download PNG
+                    </button>
+                    <button type="button" id="btnDownloadJpg" class="mobile-touch-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition flex items-center justify-center">
+                        <i class="fa-solid fa-file-image mr-1.5"></i>Download JPG
+                    </button>
+                    <button type="button" id="btnSaveBottom" class="mobile-touch-btn px-4 py-2.5 text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center justify-center">
+                        <i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan
+                    </button>
+                    <button type="button" id="btnPrintBottom" class="mobile-touch-btn px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow transition flex items-center justify-center">
+                        <i class="fa-solid fa-print mr-1.5"></i>Cetak / PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Navigasi Tab Bawah Khusus Mobile / Android -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 no-print mobile-tab-bar shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        <div class="grid grid-cols-3 h-16">
+            <button type="button" id="mobTabForm" class="flex flex-col items-center justify-center gap-1 text-amber-600 font-semibold text-[11px]">
+                <i class="fa-solid fa-pen-to-square text-lg"></i>
+                <span>Isi Form</span>
+            </button>
+            <button type="button" id="mobTabPreview" class="flex flex-col items-center justify-center gap-1 text-slate-500 font-medium text-[11px]">
+                <i class="fa-solid fa-eye text-lg"></i>
+                <span>Pratinjau</span>
+            </button>
+            <button type="button" id="mobTabHistory" class="flex flex-col items-center justify-center gap-1 text-slate-500 font-medium text-[11px] relative">
+                <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+                <span>Riwayat</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Footer -->
+    <footer class="hidden lg:block no-print py-4 text-center text-xs text-slate-500 border-t border-slate-200 bg-white">
+        KwitansiKita
+    </footer>
+
+    <!-- Modal Riwayat -->
+    <div id="historyModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between p-4 border-b border-slate-100">
+                <h3 class="text-sm font-bold text-slate-900">Riwayat Kwitansi Tersimpan</h3>
+                <button type="button" id="btnCloseHistory" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <!-- Toolbar Export / Import JSON -->
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] font-medium text-slate-500">Backup &amp; Restore Riwayat</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btnExportJson" class="px-2.5 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-download text-emerald-600"></i>Export JSON
+                    </button>
+                    <label class="px-2.5 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-upload text-sky-600"></i>Import JSON
+                        <input type="file" id="inputImportJson" accept=".json,application/json" class="hidden">
+                    </label>
+                </div>
+            </div>
+            <div id="historyList" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+            <div class="p-3 border-t border-slate-100 flex justify-between items-center bg-slate-50 rounded-b-2xl">
+                <button type="button" id="btnClearHistory" class="text-xs text-red-600 hover:underline font-medium">
+                    <i class="fa-solid fa-trash mr-1"></i>Hapus Semua Riwayat
+                </button>
+                <button type="button" id="btnCloseHistory2" class="px-3.5 py-1.5 text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Kustom -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-slate-900">Hapus Semua Riwayat?</h4>
+                    <p class="text-xs text-slate-600 mt-1">Semua kwitansi yang tersimpan di browser akan dihapus permanen. Pastikan Anda sudah Export JSON jika perlu backup.</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" id="btnCancelConfirm" class="px-3.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">Batal</button>
+                <button type="button" id="btnAcceptConfirm" class="px-3.5 py-1.5 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg">Ya, Hapus Semua</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pratinjau Hasil Download PNG/JPG (Optimal untuk Android & Web Share API) -->
+    <div id="imagePreviewModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-[65] hidden items-center justify-center p-3 sm:p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-image text-sky-600"></i>
+                    <span id="imgPreviewTitle">Hasil Gambar Kwitansi</span>
+                </h3>
+                <button type="button" id="btnCloseImgPreview" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-3 sm:p-4 bg-slate-100 overflow-auto flex-1 flex flex-col items-center justify-center">
+                <img id="imgPreviewEl" src="" alt="Pratinjau Kwitansi" class="w-full h-auto rounded-lg shadow-md border border-slate-200 bg-white">
+                <p class="text-[11px] text-slate-500 mt-2.5 text-center">Di Android, tekan <b>Bagikan</b> untuk kirim langsung ke WhatsApp atau tekan tahan gambar untuk menyimpan ke galeri.</p>
+            </div>
+            <div class="p-3 border-t border-slate-100 bg-white flex flex-wrap items-center justify-end gap-2">
+                <button type="button" id="btnShareImage" class="hidden mobile-touch-btn px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-share-nodes"></i>Bagikan
+                </button>
+                <a id="btnRedownloadImage" href="#" download="kwitansi.png" class="mobile-touch-btn px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-download"></i>Simpan Ulang
+                </a>
+                <button type="button" id="btnCloseImgPreview2" class="mobile-touch-btn px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastBox" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+    <script>
+        (function () {
+            "use strict";
+
+            var STORAGE_KEY = "kwitansikita_history_v1";
+            var currentTheme = "krem";
+            var currentInk = "hand";
+            var currentSigMode = "none";
+            var currentSigDataUrl = "";
+            var uploadedSigData = "";
+            var historyData = [];
+
+            var THEME_COLORS = {
+                krem: { bg: "#fbf6e3", border: "#8b7346", accent: "#c5ad7b", text: "#3a3220", hatch: "rgba(139, 115, 70, 0.25)", watermark: "rgba(163, 139, 93, 0.14)" },
+                putih: { bg: "#ffffff", border: "#334155", accent: "#94a3b8", text: "#0f172a", hatch: "rgba(51, 65, 85, 0.16)", watermark: "rgba(100, 116, 139, 0.11)" },
+                hijau: { bg: "#eaf5eb", border: "#3d6b47", accent: "#7da886", text: "#1f3b25", hatch: "rgba(61, 107, 71, 0.22)", watermark: "rgba(79, 133, 91, 0.14)" },
+                biru: { bg: "#eaf2fa", border: "#325a82", accent: "#739cc4", text: "#1b324a", hatch: "rgba(50, 90, 130, 0.22)", watermark: "rgba(70, 116, 163, 0.14)" },
+                kuning: { bg: "#fef9d7", border: "#8f7a24", accent: "#cbb75c", text: "#3f3611", hatch: "rgba(143, 122, 36, 0.24)", watermark: "rgba(158, 135, 43, 0.14)" }
+            };
+
+            function escapeHtml(str) {
+                return String(str || "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            function applySigPreview(dataUrl) {
+                currentSigDataUrl = dataUrl || "";
+                var img = document.getElementById("previewSigImg");
+                if (!img) return;
+                if (currentSigDataUrl) {
+                    img.src = currentSigDataUrl;
+                    img.style.display = "block";
+                    img.style.maxHeight = "68px";
+                    img.style.maxWidth = "190px";
+                    img.style.objectFit = "contain";
+                    img.style.position = "relative";
+                    img.style.zIndex = "20";
+                } else {
+                    img.removeAttribute("src");
+                    img.style.display = "none";
+                }
+            }
+
+            function setInkStyle(ink) {
+                currentInk = ink;
+                var ids = ["pvNo", "pvFrom", "pvTerbilang", "pvPurpose1", "pvPurpose2", "pvNominal", "pvPlaceDate", "pvReceiver"];
+                for (var i = 0; i < ids.length; i++) {
+                    var el = document.getElementById(ids[i]);
+                    el.classList.remove("ink-hand", "ink-formal");
+                    el.classList.add(ink === "hand" ? "ink-hand" : "ink-formal");
+                }
+                var btns = document.querySelectorAll(".ink-btn");
+                for (var j = 0; j < btns.length; j++) {
+                    var active = btns[j].getAttribute("data-ink") === ink;
+                    btns[j].classList.toggle("border-amber-500", active);
+                    btns[j].classList.toggle("bg-amber-50", active);
+                    btns[j].classList.toggle("border-slate-200", !active);
+                    btns[j].classList.toggle("bg-white", !active);
+                }
+            }
+
+            // Tanda Tangan Canvas & Upload
+            var canvas = document.getElementById("sigCanvas");
+            var ctx = canvas.getContext("2d");
+            var drawing = false;
+
+            function getPos(e) {
+                var rect = canvas.getBoundingClientRect();
+                var scaleX = canvas.width / rect.width;
+                var scaleY = canvas.height / rect.height;
+                var cx = e.clientX;
+                var cy = e.clientY;
+                if (e.touches && e.touches.length > 0) {
+                    cx = e.touches[0].clientX;
+                    cy = e.touches[0].clientY;
+                } else if (e.changedTouches && e.changedTouches.length > 0) {
+                    cx = e.changedTouches[0].clientX;
+                    cy = e.changedTouches[0].clientY;
+                }
+                return { x: (cx - rect.left) * scaleX, y: (cy - rect.top) * scaleY };
+            }
+
+            function syncCanvasSig() {
+                var dataUrl = canvas.toDataURL("image/png");
+                applySigPreview(dataUrl);
+            }
+
+            function startDraw(e) {
+                if (e.cancelable) e.preventDefault();
+                drawing = true;
+                var p = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineWidth = 2.6;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.strokeStyle = "#1e293b";
+                // Agar titik/ketukan pendek tetap terlihat
+                ctx.lineTo(p.x + 0.1, p.y + 0.1);
+                ctx.stroke();
+            }
+
+            function moveDraw(e) {
+                if (!drawing) return;
+                if (e.cancelable) e.preventDefault();
+                var p = getPos(e);
+                ctx.lineWidth = 2.6;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.strokeStyle = "#1e293b";
+                ctx.lineTo(p.x, p.y);
+                ctx.stroke();
+            }
+
+            function endDraw(e) {
+                if (!drawing) return;
+                if (e && e.cancelable) e.preventDefault();
+                drawing = false;
+                ctx.closePath();
+                syncCanvasSig();
+            }
+
+            function setSigMode(mode) {
+                currentSigMode = mode;
+                var tabs = document.querySelectorAll(".sig-tab");
+                for (var i = 0; i < tabs.length; i++) {
+                    var active = tabs[i].getAttribute("data-sigmode") === mode;
+                    tabs[i].className = active
+                        ? "sig-tab py-1.5 rounded-lg bg-white text-slate-900 shadow-sm"
+                        : "sig-tab py-1.5 rounded-lg text-slate-600";
+                }
+                document.getElementById("sigDrawBox").classList.toggle("hidden", mode !== "draw");
+                document.getElementById("sigUploadBox").classList.toggle("hidden", mode !== "upload");
+
+                if (mode === "none") {
+                    applySigPreview("");
+                } else if (mode === "draw") {
+                    syncCanvasSig();
+                } else if (mode === "upload") {
+                    applySigPreview(uploadedSigData || "");
+                }
+            }
+
+            // Riwayat localStorage
+            function loadHistory() {
+                try {
+                    var raw = localStorage.getItem(STORAGE_KEY);
+                    historyData = raw ? JSON.parse(raw) : [];
+                    if (!Array.isArray(historyData)) historyData = [];
+                } catch (err) {
+                    historyData = [];
+                }
+                document.getElementById("historyCount").textContent = historyData.length;
+            }
+
+            function saveHistory() {
+                var item = {
+                    id: Date.now(),
+                    savedAt: new Date().toLocaleString("id-ID"),
+                    no: document.getElementById("inputNo").value,
+                    from: document.getElementById("inputFrom").value,
+                    terbilang: document.getElementById("inputTerbilang").value,
+                    nominal: document.getElementById("inputNominal").value,
+                    purpose: document.getElementById("inputPurpose").value,
+                    placeDate: document.getElementById("inputPlaceDate").value,
+                    receiver: document.getElementById("inputReceiver").value,
+                    theme: currentTheme,
+                    ink: currentInk,
+                    sigDataUrl: currentSigDataUrl || ""
+                };
+                historyData.unshift(item);
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(historyData));
+                    document.getElementById("historyCount").textContent = historyData.length;
+                    showToast("Kwitansi disimpan ke riwayat");
+                } catch (err) {
+                    showToast("Gagal menyimpan riwayat (memori penuh)", true);
+                }
+            }
+
+            function renderHistory() {
+                var listEl = document.getElementById("historyList");
+                if (!historyData.length) {
+                    listEl.innerHTML = '<div class="text-center text-xs text-slate-400 py-8">Belum ada kwitansi yang tersimpan.</div>';
+                    return;
+                }
+                var html = "";
+                for (var i = 0; i < historyData.length; i++) {
+                    var h = historyData[i];
+                    html += '<div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">' +
+                        '<div class="min-w-0">' +
+                            '<div class="text-xs font-bold text-slate-800 truncate">' + escapeHtml(h.from || "Tanpa Nama") + ' &bull; Rp ' + escapeHtml(h.nominal || "0") + '</div>' +
+                            '<div class="text-[11px] text-slate-500 truncate">' + escapeHtml(h.no || "Tanpa No.") + ' &middot; ' + escapeHtml(h.placeDate || "") + '</div>' +
+                            '<div class="text-[10px] text-slate-400 mt-0.5">' + escapeHtml(h.savedAt || "") + (h.sigDataUrl ? ' &middot; <span class="text-emerald-600 font-medium">Ada TTD</span>' : '') + '</div>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-1.5 shrink-0">' +
+                            '<button type="button" data-load="' + h.id + '" class="btn-load px-2.5 py-1.5 text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg">Muat</button>' +
+                            '<button type="button" data-del="' + h.id + '" class="btn-del px-2 py-1.5 text-[11px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 rounded-lg"><i class="fa-solid fa-trash"></i></button>' +
+                        '</div>' +
+                    '</div>';
+                }
+                listEl.innerHTML = html;
+            }
+
+            function showToast(msg, isError) {
+                var box = document.getElementById("toastBox");
+                if (!box) return;
+                var el = document.createElement("div");
+                el.className = "px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition pointer-events-auto " +
+                    (isError ? "bg-red-600 text-white" : "bg-slate-900 text-white");
+                el.textContent = msg;
+                box.appendChild(el);
+                setTimeout(function () {
+                    el.style.opacity = "0";
+                    setTimeout(function () {
+                        if (el.parentNode) el.parentNode.removeChild(el);
+                    }, 300);
+                }, 2600);
+            }
+
+            function setTheme(theme) {
+                currentTheme = theme;
+                var sheet = document.getElementById("kwitansiSheet");
+                if (sheet) {
+                    sheet.classList.remove("theme-krem", "theme-putih", "theme-hijau", "theme-kuning", "theme-biru");
+                    sheet.classList.add("theme-" + theme);
+                }
+                var btns = document.querySelectorAll(".theme-btn");
+                for (var i = 0; i < btns.length; i++) {
+                    var active = btns[i].getAttribute("data-theme") === theme;
+                    btns[i].classList.toggle("border-amber-500", active);
+                    btns[i].classList.toggle("ring-2", active);
+                    btns[i].classList.toggle("ring-amber-300", active);
+                }
+            }
+
+            function updatePreview() {
+                var noEl = document.getElementById("pvNo");
+                var fromEl = document.getElementById("pvFrom");
+                var terbilangEl = document.getElementById("pvTerbilang");
+                var p1El = document.getElementById("pvPurpose1");
+                var p2El = document.getElementById("pvPurpose2");
+                var nominalEl = document.getElementById("pvNominal");
+                var placeDateEl = document.getElementById("pvPlaceDate");
+                var receiverEl = document.getElementById("pvReceiver");
+
+                if (noEl) noEl.textContent = document.getElementById("inputNo").value;
+                if (fromEl) fromEl.textContent = document.getElementById("inputFrom").value;
+                if (terbilangEl) terbilangEl.textContent = document.getElementById("inputTerbilang").value;
+
+                var purposeLines = document.getElementById("inputPurpose").value.split("\n");
+                if (p1El) p1El.textContent = purposeLines[0] || "";
+                if (p2El) p2El.textContent = purposeLines.slice(1).join(" ") || "";
+
+                var nominal = document.getElementById("inputNominal").value.trim();
+                if (nominalEl) nominalEl.textContent = nominal ? nominal + ",-" : "";
+                if (placeDateEl) placeDateEl.textContent = document.getElementById("inputPlaceDate").value;
+                if (receiverEl) receiverEl.textContent = document.getElementById("inputReceiver").value;
+            }
+
+            function drawWrappedText(c, text, x, y, maxWidth, lineHeight, maxLines) {
+                var words = String(text || "").split(/\s+/);
+                var line = "";
+                var currY = y;
+                var linesDrawn = 0;
+                for (var n = 0; n < words.length; n++) {
+                    var testLine = line ? line + " " + words[n] : words[n];
+                    if (c.measureText(testLine).width > maxWidth && line) {
+                        c.fillText(line, x, currY);
+                        linesDrawn++;
+                        if (maxLines && linesDrawn >= maxLines) {
+                            return linesDrawn;
+                        }
+                        line = words[n];
+                        currY += lineHeight;
+                    } else {
+                        line = testLine;
+                    }
+                }
+                if (line && (!maxLines || linesDrawn < maxLines)) {
+                    c.fillText(line, x, currY);
+                    linesDrawn++;
+                }
+                return linesDrawn;
+            }
+
+            var lastGeneratedBlob = null;
+            var lastGeneratedFilename = "kwitansi.png";
+            var lastGeneratedMime = "image/png";
+
+            function openImagePreviewModal(dataUrl, filename, mime, format) {
+                var modal = document.getElementById("imagePreviewModal");
+                var imgEl = document.getElementById("imgPreviewEl");
+                var titleEl = document.getElementById("imgPreviewTitle");
+                var redownload = document.getElementById("btnRedownloadImage");
+                var shareBtn = document.getElementById("btnShareImage");
+
+                imgEl.src = dataUrl;
+                titleEl.textContent = "Hasil Kwitansi (" + format.toUpperCase() + " HD)";
+                redownload.href = dataUrl;
+                redownload.download = filename;
+
+                // Tampilkan tombol Bagikan jika Web Share API didukung
+                var canShareFiles = false;
+                if (navigator.share && navigator.canShare && lastGeneratedBlob) {
+                    try {
+                        var testFile = new File([lastGeneratedBlob], filename, { type: mime });
+                        canShareFiles = navigator.canShare({ files: [testFile] });
+                    } catch (e) {
+                        canShareFiles = false;
+                    }
+                }
+                shareBtn.classList.toggle("hidden", !canShareFiles);
+                modal.classList.remove("hidden");
+                modal.classList.add("flex");
+            }
+
+            async function downloadKwitansiImage(format) {
+                try {
+                    // Resolusi tinggi 1600x760 (scale 2x dari 800x380)
+                    var scale = 2;
+                    var w = 800;
+                    var h = 380;
+                    var outCanvas = document.createElement("canvas");
+                    outCanvas.width = w * scale;
+                    outCanvas.height = h * scale;
+                    var c = outCanvas.getContext("2d");
+                    c.scale(scale, scale);
+
+                    var isBlanko = document.getElementById("toggleBlanko").checked;
+                    var pal = isBlanko ? { bg: "#ffffff", border: "transparent", accent: "transparent", text: "#0f172a", hatch: "transparent", watermark: "transparent" } : (THEME_COLORS[currentTheme] || THEME_COLORS.krem);
+
+                    // Background
+                    c.fillStyle = pal.bg;
+                    c.fillRect(0, 0, w, h);
+
+                    // Watermark guilloche halus
+                    if (!isBlanko) {
+                        c.save();
+                        c.translate(w / 2, h / 2);
+                        c.strokeStyle = pal.watermark;
+                        c.lineWidth = 1.2;
+                        var angles = [0, 15, -15, 30, -30, 45, -45];
+                        for (var a = 0; a < angles.length; a++) {
+                            c.save();
+                            c.rotate((angles[a] * Math.PI) / 180);
+                            c.beginPath();
+                            c.ellipse(0, 0, 210 - (a % 3) * 35, 105 - (a % 3) * 18, 0, 0, Math.PI * 2);
+                            c.stroke();
+                            c.restore();
+                        }
+                        c.beginPath();
+                        c.arc(0, 0, 44, 0, Math.PI * 2);
+                        c.stroke();
+                        c.restore();
+
+                        // Bingkai ganda klasik
+                        c.strokeStyle = pal.border;
+                        c.lineWidth = 2;
+                        c.strokeRect(18, 18, w - 36, h - 36);
+                        c.strokeStyle = pal.accent;
+                        c.lineWidth = 1;
+                        c.strokeRect(24, 24, w - 48, h - 48);
+                    }
+
+                    var labelFont = "italic 16px Merriweather, Georgia, serif";
+                    var inkFont = currentInk === "hand" ? "20px Kalam, cursive" : "bold 15px Merriweather, Georgia, serif";
+                    var inkColor = "#1e293b";
+
+                    var no = document.getElementById("inputNo").value;
+                    var from = document.getElementById("inputFrom").value;
+                    var terbilang = document.getElementById("inputTerbilang").value;
+                    var purposeRaw = document.getElementById("inputPurpose").value;
+                    var purposeLines = purposeRaw.split("\n");
+                    var nominal = document.getElementById("inputNominal").value.trim();
+                    var placeDate = document.getElementById("inputPlaceDate").value;
+                    var receiver = document.getElementById("inputReceiver").value;
+
+                    // No.
+                    if (!isBlanko) {
+                        c.fillStyle = pal.text;
+                        c.font = labelFont;
+                        c.fillText("No.", 46, 68);
+                        c.strokeStyle = pal.border;
+                        c.lineWidth = 1;
+                        c.beginPath(); c.moveTo(220, 72); c.lineTo(470, 72); c.stroke();
+                    }
+                    c.fillStyle = inkColor; c.font = inkFont;
+                    c.fillText(no, 228, 66);
+
+                    // Telah terima dari
+                    if (!isBlanko) {
+                        c.fillStyle = pal.text; c.font = labelFont;
+                        c.fillText("Telah terima dari", 46, 108);
+                        c.strokeStyle = pal.border;
+                        c.beginPath(); c.moveTo(220, 112); c.lineTo(w - 46, 112); c.stroke();
+                    }
+                    c.fillStyle = inkColor; c.font = inkFont;
+                    drawWrappedText(c, from, 228, 106, w - 285, 22, 1);
+
+                    // Uang sejumlah (kotak miring + arsir rapi)
+                    if (!isBlanko) {
+                        c.fillStyle = pal.text; c.font = labelFont;
+                        c.fillText("Uang sejumlah", 46, 158);
+                        c.save();
+                        c.beginPath();
+                        c.moveTo(232, 128); c.lineTo(w - 46, 128);
+                        c.lineTo(w - 58, 182); c.lineTo(220, 182);
+                        c.closePath();
+                        c.clip();
+                        c.strokeStyle = pal.hatch; c.lineWidth = 1.4;
+                        for (var hy = 132; hy < 182; hy += 6) {
+                            c.beginPath(); c.moveTo(215, hy); c.lineTo(w - 40, hy); c.stroke();
+                        }
+                        c.restore();
+                        c.strokeStyle = pal.border; c.lineWidth = 1.5;
+                        c.beginPath(); c.moveTo(232, 128); c.lineTo(w - 46, 128); c.stroke();
+                        c.beginPath(); c.moveTo(220, 182); c.lineTo(w - 58, 182); c.stroke();
+                    }
+                    c.fillStyle = inkColor; c.font = inkFont;
+                    drawWrappedText(c, terbilang, 238, 152, w - 315, 21, 2);
+
+                    // Untuk pembayaran (2 baris rapi & anti-terpotong)
+                    if (!isBlanko) {
+                        c.fillStyle = pal.text; c.font = labelFont;
+                        c.fillText("Untuk pembayaran", 46, 216);
+                        c.strokeStyle = pal.border; c.lineWidth = 1;
+                        c.beginPath(); c.moveTo(220, 220); c.lineTo(w - 46, 220); c.stroke();
+                        c.beginPath(); c.moveTo(220, 254); c.lineTo(w - 46, 254); c.stroke();
+                    }
+                    c.fillStyle = inkColor; c.font = inkFont;
+                    var pLine1 = purposeLines[0] || "";
+                    var pLine2 = purposeLines.slice(1).join(" ") || "";
+                    if (pLine2) {
+                        drawWrappedText(c, pLine1, 228, 214, w - 285, 22, 1);
+                        drawWrappedText(c, pLine2, 228, 248, w - 285, 22, 1);
+                    } else {
+                        drawWrappedText(c, pLine1, 228, 214, w - 285, 34, 2);
+                    }
+
+                    // Nominal Rp.
+                    if (!isBlanko) {
+                        c.fillStyle = pal.text; c.font = "italic bold 20px Merriweather, Georgia, serif";
+                        c.fillText("Rp.", 46, 318);
+                        c.save();
+                        c.beginPath();
+                        c.moveTo(100, 288); c.lineTo(360, 288);
+                        c.lineTo(348, 332); c.lineTo(88, 332);
+                        c.closePath();
+                        c.clip();
+                        c.strokeStyle = pal.hatch; c.lineWidth = 1.4;
+                        for (var ny = 290; ny < 332; ny += 6) {
+                            c.beginPath(); c.moveTo(85, ny); c.lineTo(365, ny); c.stroke();
+                        }
+                        c.restore();
+                        c.strokeStyle = pal.border; c.lineWidth = 1.5;
+                        c.beginPath(); c.moveTo(100, 288); c.lineTo(360, 288); c.stroke();
+                        c.beginPath(); c.moveTo(88, 332); c.lineTo(348, 332); c.stroke();
+                    }
+                    c.fillStyle = inkColor;
+                    c.font = currentInk === "hand" ? "bold 24px Kalam, cursive" : "bold 20px Merriweather, Georgia, serif";
+                    c.fillText(nominal ? nominal + ",-" : "", 112, 318);
+
+                    // Tempat, Tanggal & Nama Penerima
+                    c.textAlign = "center";
+                    c.fillStyle = inkColor; c.font = inkFont;
+                    c.fillText(placeDate, 625, 282);
+                    if (!isBlanko) {
+                        c.strokeStyle = pal.border; c.lineWidth = 1;
+                        c.beginPath(); c.moveTo(515, 288); c.lineTo(735, 288); c.stroke();
+                        c.beginPath(); c.moveTo(515, 344); c.lineTo(735, 344); c.stroke();
+                    }
+                    c.fillText(receiver, 625, 339);
+
+                    function finishExport() {
+                        var mime = format === "jpg" ? "image/jpeg" : "image/png";
+                        var filename = "kwitansi-" + (no ? no.replace(/[^a-zA-Z0-9_-]/g, "_") : Date.now()) + "." + format;
+                        var dataUrl = outCanvas.toDataURL(mime, format === "jpg" ? 0.95 : 1.0);
+                        lastGeneratedFilename = filename;
+                        lastGeneratedMime = mime;
+
+                        // Simpan blob untuk Web Share API
+                        if (outCanvas.toBlob) {
+                            outCanvas.toBlob(function (blob) {
+                                lastGeneratedBlob = blob;
+                                openImagePreviewModal(dataUrl, filename, mime, format);
+                            }, mime, format === "jpg" ? 0.95 : 1.0);
+                        } else {
+                            lastGeneratedBlob = null;
+                            openImagePreviewModal(dataUrl, filename, mime, format);
+                        }
+
+                        // Unduhan otomatis tetap dipicu
+                        var link = document.createElement("a");
+                        link.download = filename;
+                        link.href = dataUrl;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        showToast("Kwitansi " + format.toUpperCase() + " HD siap disimpan / dibagikan");
+                    }
+                    // Muat dan gambar TTD secara asynchronous sebelum ekspor toDataURL
+                    if (currentSigDataUrl) {
+                        var loadedSig = await new Promise(function (resolve) {
+                            var img = new Image();
+                            img.onload = function () { resolve(img); };
+                            img.onerror = function () { resolve(null); };
+                            img.src = currentSigDataUrl;
+                        });
+                        if (loadedSig) {
+                            var ratio = Math.min(180 / loadedSig.width, 54 / loadedSig.height);
+                            var sw = loadedSig.width * ratio;
+                            var sh = loadedSig.height * ratio;
+                            c.drawImage(loadedSig, 625 - sw / 2, 289 + (54 - sh) / 2, sw, sh);
+                        }
+                    }
+
+                    finishExport();
+                } catch (err) {
+                    showToast("Gagal membuat gambar", true);
+                }
+            }
+
+            // Inisialisasi saat DOMContentLoaded
+            document.addEventListener("DOMContentLoaded", function () {
+                // Data Default Awal sesuai referensi
+                document.getElementById("inputNo").value = "RAB/DSN-SJ/2026/003";
+                document.getElementById("inputFrom").value = "Bendahara";
+                document.getElementById("inputTerbilang").value = "Satu Juta Enam Ratus Seribu Lima Ratus";
+                document.getElementById("inputNominal").value = "1.601.500";
+                document.getElementById("inputPurpose").value = "Dana Pembenahan Listrik Balai Dusun\nRAB NO RAB/DSN-SJ/2026/003";
+                document.getElementById("inputPlaceDate").value = "Sejo, 29-12-2026";
+                document.getElementById("inputReceiver").value = "Agus Purwanto";
+
+                // Input real-time listeners
+                var inputIds = ["inputNo", "inputFrom", "inputTerbilang", "inputNominal", "inputPurpose", "inputPlaceDate", "inputReceiver"];
+                for (var idxIn = 0; idxIn < inputIds.length; idxIn++) {
+                    document.getElementById(inputIds[idxIn]).addEventListener("input", updatePreview);
+                }
+
+                // Tema kertas listeners
+                var themeBtns = document.querySelectorAll(".theme-btn");
+                for (var t = 0; t < themeBtns.length; t++) {
+                    themeBtns[t].addEventListener("click", function () {
+                        setTheme(this.getAttribute("data-theme"));
+                    });
+                }
+
+                // Tab Mode Tanda Tangan (Kosong / Gambar TTD / Upload TTD)
+                var sigTabs = document.querySelectorAll(".sig-tab");
+                for (var s = 0; s < sigTabs.length; s++) {
+                    sigTabs[s].addEventListener("click", function () {
+                        setSigMode(this.getAttribute("data-sigmode"));
+                    });
+                }
+
+                document.getElementById("btnUseSig").addEventListener("click", function () {
+                    syncCanvasSig();
+                    showToast("Tanda tangan diterapkan ke kwitansi");
+                });
+
+                // Gaya font isian
+                var inkBtns = document.querySelectorAll(".ink-btn");
+                for (var k = 0; k < inkBtns.length; k++) {
+                    inkBtns[k].addEventListener("click", function () {
+                        setInkStyle(this.getAttribute("data-ink"));
+                    });
+                }
+
+                // Canvas TTD events (Pointer Events optimal untuk Android & Desktop)
+                if (window.PointerEvent) {
+                    canvas.addEventListener("pointerdown", function (e) {
+                        if (canvas.setPointerCapture) {
+                            try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+                        }
+                        startDraw(e);
+                    });
+                    canvas.addEventListener("pointermove", moveDraw);
+                    canvas.addEventListener("pointerup", endDraw);
+                    canvas.addEventListener("pointercancel", endDraw);
+                } else {
+                    canvas.addEventListener("mousedown", startDraw);
+                    canvas.addEventListener("mousemove", moveDraw);
+                    window.addEventListener("mouseup", endDraw);
+                    canvas.addEventListener("touchstart", startDraw, { passive: false });
+                    canvas.addEventListener("touchmove", moveDraw, { passive: false });
+                    canvas.addEventListener("touchend", endDraw, { passive: false });
+                    canvas.addEventListener("touchcancel", endDraw, { passive: false });
+                }
+
+                document.getElementById("btnClearSig").addEventListener("click", function () {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    applySigPreview("");
+                    showToast("Tanda tangan dihapus");
+                });
+
+                document.getElementById("sigFileInput").addEventListener("change", function (e) {
+                    var file = e.target.files[0];
+                    if (!file) return;
+                    var reader = new FileReader();
+                    reader.onload = function (ev) {
+                        uploadedSigData = ev.target.result;
+                        applySigPreview(uploadedSigData);
+                        document.getElementById("btnRemoveUploadSig").classList.remove("hidden");
+                        showToast("Gambar TTD diunggah");
+                    };
+                    reader.readAsDataURL(file);
+                });
+
+                document.getElementById("btnRemoveUploadSig").addEventListener("click", function () {
+                    uploadedSigData = "";
+                    document.getElementById("sigFileInput").value = "";
+                    applySigPreview("");
+                    this.classList.add("hidden");
+                    showToast("Gambar TTD dihapus");
+                });
+
+                // Tombol Reset, Simpan, Cetak
+                document.getElementById("btnReset").addEventListener("click", function () {
+                    document.getElementById("inputNo").value = "";
+                    document.getElementById("inputFrom").value = "";
+                    document.getElementById("inputTerbilang").value = "";
+                    document.getElementById("inputNominal").value = "";
+                    document.getElementById("inputPurpose").value = "";
+                    document.getElementById("inputPlaceDate").value = "";
+                    document.getElementById("inputReceiver").value = "";
+                    updatePreview();
+                    showToast("Formulir dikosongkan");
+                });
+
+                document.getElementById("btnSaveTop").addEventListener("click", saveHistory);
+                document.getElementById("btnSaveBottom").addEventListener("click", saveHistory);
+                document.getElementById("btnPrintTop").addEventListener("click", function () { window.print(); });
+                document.getElementById("btnPrintBottom").addEventListener("click", function () { window.print(); });
+                document.getElementById("btnDownloadPng").addEventListener("click", function () { downloadKwitansiImage("png"); });
+                document.getElementById("btnDownloadJpg").addEventListener("click", function () { downloadKwitansiImage("jpg"); });
+
+                // Modal Pratinjau Gambar & Web Share API (Android)
+                var imgPreviewModal = document.getElementById("imagePreviewModal");
+                function closeImgPreview() {
+                    imgPreviewModal.classList.add("hidden");
+                    imgPreviewModal.classList.remove("flex");
+                }
+                document.getElementById("btnCloseImgPreview").addEventListener("click", closeImgPreview);
+                document.getElementById("btnCloseImgPreview2").addEventListener("click", closeImgPreview);
+                document.getElementById("btnShareImage").addEventListener("click", function () {
+                    if (!lastGeneratedBlob || !navigator.share) {
+                        showToast("Browser tidak mendukung fitur bagikan langsung", true);
+                        return;
+                    }
+                    try {
+                        var file = new File([lastGeneratedBlob], lastGeneratedFilename, { type: lastGeneratedMime });
+                        navigator.share({
+                            title: "Kwitansi - KwitansiKita",
+                            text: "Bukti kwitansi pembayaran",
+                            files: [file]
+                        }).catch(function () {
+                            // Pengguna membatalkan dialog share
+                        });
+                    } catch (err) {
+                        showToast("Gagal membagikan gambar", true);
+                    }
+                });
+
+                // Export JSON
+                document.getElementById("btnExportJson").addEventListener("click", function () {
+                    if (historyData.length === 0) {
+                        showToast("Tidak ada riwayat untuk diekspor", true);
+                        return;
+                    }
+                    var blob = new Blob([JSON.stringify(historyData, null, 2)], { type: "application/json" });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement("a");
+                    a.href = url;
+                    a.download = "kwitansikita-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast("Backup JSON berhasil diunduh");
+                });
+
+                // Import JSON
+                document.getElementById("inputImportJson").addEventListener("change", function (e) {
+                    var file = e.target.files[0];
+                    if (!file) return;
+                    var reader = new FileReader();
+                    reader.onload = function (ev) {
+                        try {
+                            var imported = JSON.parse(ev.target.result);
+                            if (!Array.isArray(imported)) throw new Error("Format tidak valid");
+                            var existingIds = {};
+                            for (var x = 0; x < historyData.length; x++) existingIds[historyData[x].id] = true;
+                            var added = 0;
+                            for (var y = 0; y < imported.length; y++) {
+                                var item = imported[y];
+                                if (item && typeof item === "object" && !existingIds[item.id]) {
+                                    historyData.push(item);
+                                    added++;
+                                }
+                            }
+                            historyData.sort(function (a, b) { return (b.id || 0) - (a.id || 0); });
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(historyData));
+                            document.getElementById("historyCount").textContent = historyData.length;
+                            renderHistory();
+                            showToast(added + " riwayat berhasil diimpor");
+                        } catch (err) {
+                            showToast("File JSON tidak valid", true);
+                        }
+                        e.target.value = "";
+                    };
+                    reader.readAsText(file);
+                });
+
+                // Modal Riwayat & Konfirmasi Hapus Semua
+                var modal = document.getElementById("historyModal");
+                var confirmModal = document.getElementById("confirmModal");
+                function openModal() {
+                    renderHistory();
+                    modal.classList.remove("hidden");
+                    modal.classList.add("flex");
+                }
+                function closeModal() {
+                    modal.classList.add("hidden");
+                    modal.classList.remove("flex");
+                }
+                function closeConfirm() {
+                    confirmModal.classList.add("hidden");
+                    confirmModal.classList.remove("flex");
+                }
+                document.getElementById("btnOpenHistory").addEventListener("click", openModal);
+                document.getElementById("btnCloseHistory").addEventListener("click", closeModal);
+                document.getElementById("btnCloseHistory2").addEventListener("click", closeModal);
+
+                // Navigasi Tab Mobile / Android
+                var panelForm = document.getElementById("panelForm");
+                var panelPreview = document.getElementById("panelPreview");
+                var mobTabForm = document.getElementById("mobTabForm");
+                var mobTabPreview = document.getElementById("mobTabPreview");
+                var mobTabHistory = document.getElementById("mobTabHistory");
+
+                function setMobileTab(tab) {
+                    if (tab === "form") {
+                        panelForm.classList.remove("hidden");
+                        panelPreview.classList.add("hidden");
+                        mobTabForm.className = "flex flex-col items-center justify-center gap-1 text-amber-600 font-semibold text-[11px]";
+                        mobTabPreview.className = "flex flex-col items-center justify-center gap-1 text-slate-500 font-medium text-[11px]";
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                    } else if (tab === "preview") {
+                        panelForm.classList.add("hidden");
+                        panelPreview.classList.remove("hidden");
+                        mobTabPreview.className = "flex flex-col items-center justify-center gap-1 text-amber-600 font-semibold text-[11px]";
+                        mobTabForm.className = "flex flex-col items-center justify-center gap-1 text-slate-500 font-medium text-[11px]";
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                    }
+                }
+                mobTabForm.addEventListener("click", function () { setMobileTab("form"); });
+                mobTabPreview.addEventListener("click", function () { setMobileTab("preview"); });
+                mobTabHistory.addEventListener("click", openModal);
+
+                document.getElementById("btnClearHistory").addEventListener("click", function () {
+                    if (historyData.length === 0) {
+                        showToast("Riwayat sudah kosong");
+                        return;
+                    }
+                    confirmModal.classList.remove("hidden");
+                    confirmModal.classList.add("flex");
+                });
+                document.getElementById("btnCancelConfirm").addEventListener("click", closeConfirm);
+                document.getElementById("btnAcceptConfirm").addEventListener("click", function () {
+                    historyData = [];
+                    localStorage.removeItem(STORAGE_KEY);
+                    document.getElementById("historyCount").textContent = "0";
+                    renderHistory();
+                    closeConfirm();
+                    showToast("Semua riwayat dihapus");
+                });
+
+                document.getElementById("historyList").addEventListener("click", function (e) {
+                    var loadBtn = e.target.closest(".btn-load");
+                    var delBtn = e.target.closest(".btn-del");
+                    if (loadBtn) {
+                        var id = Number(loadBtn.getAttribute("data-load"));
+                        var found = null;
+                        for (var idx = 0; idx < historyData.length; idx++) {
+                            if (historyData[idx].id === id) { found = historyData[idx]; break; }
+                        }
+                        if (found) {
+                            document.getElementById("inputNo").value = found.no || "";
+                            document.getElementById("inputFrom").value = found.from || "";
+                            document.getElementById("inputTerbilang").value = found.terbilang || "";
+                            document.getElementById("inputNominal").value = found.nominal || "";
+                            document.getElementById("inputPurpose").value = found.purpose || "";
+                            document.getElementById("inputPlaceDate").value = found.placeDate || "";
+                            document.getElementById("inputReceiver").value = found.receiver || "";
+                            if (found.theme) setTheme(found.theme);
+                            if (found.ink) setInkStyle(found.ink);
+                            if (found.sigDataUrl) {
+                                uploadedSigData = found.sigDataUrl;
+                                applySigPreview(found.sigDataUrl);
+                            } else {
+                                uploadedSigData = "";
+                                applySigPreview("");
+                            }
+                            updatePreview();
+                            closeModal();
+                            showToast("Riwayat dimuat");
+                        }
+                    } else if (delBtn) {
+                        var delId = Number(delBtn.getAttribute("data-del"));
+                        historyData = historyData.filter(function (item) { return item.id !== delId; });
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(historyData));
+                        document.getElementById("historyCount").textContent = historyData.length;
+                        renderHistory();
+                    }
+                });
+
+                loadHistory();
+                updatePreview();
+            });
+        })();
+    </script>
+</body>
+</html>
